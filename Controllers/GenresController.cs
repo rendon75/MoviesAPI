@@ -1,56 +1,49 @@
+using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.EntityFrameworkCore;
+using MoviesAPI.DTOs;
 using MoviesAPI.Entities;
 
 namespace MoviesAPI.Controllers
 {
     [Route("api/genres")]
     [ApiController]
-    public class GenresController : ControllerBase
+    public class GenresController : CustomBaseController
     {
-        private readonly IRepository _repository;
-        private readonly IOutputCacheStore _outputCacheStore;
+        private readonly IOutputCacheStore outputCacheStore;
+        private readonly ApplicationDbContext context;
+        private readonly IMapper mapper;
         private const string cacheTag = "genres";
-        private readonly IConfiguration _configuration;
 
-        public GenresController(IRepository repository, IOutputCacheStore outputCacheStore,
-        IConfiguration configuration)
+        public GenresController(IOutputCacheStore outputCacheStore, ApplicationDbContext context,
+            IMapper mapper)
+            : base(context, mapper, outputCacheStore, cacheTag)
         {
-            _configuration = configuration;
-            _repository = repository;
-            _outputCacheStore = outputCacheStore;
+            this.outputCacheStore = outputCacheStore;
+            this.context = context;
+            this.mapper = mapper;
         }
 
-        [HttpGet("get-connection-string")]
-        public IActionResult GetConnectionString()
-        {
-            var connectionString = _configuration.GetValue<string>("myConnectionString");
-            return Ok(connectionString);
-        }
-
-        [HttpGet("all-genres")]
-        [HttpGet]
-        [HttpGet("/all-of-the-genres")]
+        [HttpGet]   // api/genres
         [OutputCache(Tags = [cacheTag])]
-        public List<Genre> Get()
+        public async Task<List<GenreDTO>> Get([FromQuery] PaginationDTO paginationDTO)
         {
-            var genres = _repository.GetAllGenres();
-            return genres;
+            return await Get<Genre, GenreDTO>(paginationDTO, g => g.Name);
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("all")]
         [OutputCache(Tags = [cacheTag])]
-        public ActionResult<Genre> GetById(int id)
+        public async Task<List<GenreDTO>> Get()
         {
+            return await Get<Genre, GenreDTO>(g => g.Name);
+        }
 
-            var genre = _repository.GetById(id);
-
-            if (genre is null)
-            {
-                return NotFound();
-            }
-
-            return genre;
+        [HttpGet("{id:int}", Name="GetGenreById")]
+        [OutputCache(Tags = [cacheTag])]
+        public async Task<ActionResult<GenreDTO>> GetById(int id)
+        {
+            return await Get<Genre, GenreDTO>(id);
         }
 
         [HttpGet("{name}")]
@@ -61,32 +54,21 @@ namespace MoviesAPI.Controllers
         }
 
         [HttpPost]
-        public async Task<ActionResult<Genre>> Post([FromBody] Genre genre)
+        public async Task<CreatedAtRouteResult> Post([FromBody] GenreCreationDTO genreCreationDTO)
         {
-            var genreExistsWithSameName = _repository.Exists(genre.Name);
-            if (genreExistsWithSameName)
-            {
-                return BadRequest($"The genre with name {genre.Name} already exists.");
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return BadRequest("There is an error with your model");
-            }
-
-            _repository.Create(genre);
-            await _outputCacheStore.EvictByTagAsync(cacheTag, default);
-            return genre;
+            return await Post<GenreCreationDTO, Genre, GenreDTO>(genreCreationDTO, "GetGenreById");
         }
 
-        [HttpPut]
-        public void Put()
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Put(int id, [FromBody] GenreCreationDTO genreCreationDTO)
         {
+            return await Put<GenreCreationDTO, Genre>(id, genreCreationDTO);
         }
 
-        [HttpDelete]
-        public void Delete()
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
         {
+            return await Delete<Genre>(id);
         }
     }
 }

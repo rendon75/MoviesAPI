@@ -37,8 +37,11 @@ bld/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
-# Uncomment if you have tasks that create the project's static files in wwwroot
-#wwwroot/
+# Ignore uploaded actor and movie JPGs while keeping other wwwroot assets trackable.
+/wwwroot/actors/*.[jJ][pP][gG]
+/wwwroot/actors/*.[wW][eE][bB][pP]
+/wwwroot/movies/*.[jJ][pP][gG]
+/wwwroot/movies/*.[wW][eE][bB][pP]
 
 # Visual Studio 2017 auto generated files
 Generated\ Files/

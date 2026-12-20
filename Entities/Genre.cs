@@ -1,10 +1,10 @@
-using System;
 using System.ComponentModel.DataAnnotations;
+using MoviesAPI.DTOs;
 using MoviesAPI.Validations;
 
 namespace MoviesAPI.Entities;
 
-public class Genre
+public class Genre : IId
 {
     public int Id { get; set; }
     [Required(ErrorMessage = "You must fill the {0} field.")]

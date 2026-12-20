@@ -1,4 +1,10 @@
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using MoviesAPI;
+using MoviesAPI.Services;
+using MoviesAPI.Utilities;
+using NetTopologySuite;
+using NetTopologySuite.Geometries;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,11 +20,39 @@ builder.Services.AddOutputCache(options =>
     //options.SizeLimit = 1024 * 1024; // 1 MB
 });
 
-builder.Services.AddSingleton<IRepository, InMemoryRepository>();
+var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+// var allowedOrigins = builder.Configuration.GetValue<string>("AllowedOrigins")?.Split(',');
 
-builder.Services.AddTransient<TransientService>();
-builder.Services.AddScoped<ScopedService>();
-builder.Services.AddSingleton<SingletonService>();
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .WithExposedHeaders(new string[] { "total-records-count" });
+    });
+});
+
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+    
+    options.UseSqlServer(connectionString, sqlOptions => sqlOptions.UseNetTopologySuite());
+});
+
+builder.Services.AddSingleton<GeometryFactory>(NtsGeometryServices.Instance.CreateGeometryFactory(srid: 4326));
+
+//builder.Services.AddAutoMapper(typeof(Program));
+builder.Services.AddSingleton(provider => new MapperConfiguration(config =>
+{
+    var geometryFactory = provider.GetRequiredService<GeometryFactory>();
+    config.AddProfile(new AutoMapperProfiles(geometryFactory));
+}).CreateMapper());
+
+builder.Services.AddTransient<IFileStorage, LocalFileStorage>();
 
 var app = builder.Build();
 
@@ -29,9 +63,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseOutputCache();
 
 app.UseHttpsRedirection();
+
+app.UseCors();
+
+app.UseStaticFiles();
+
+app.UseOutputCache();
 
 app.UseAuthorization();
 
